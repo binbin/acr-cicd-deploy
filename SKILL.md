@@ -51,7 +51,8 @@ description: "为项目配置 Git Tag 触发的 CI/CD 流水线：GitHub Actions
 - deploy job 通过 `needs` 依赖 build job
 - SCP 同步 compose 文件时加 `overwrite: true`
 - SSH 部署脚本以 `set -e` 开头确保失败即停
-- 最后执行 `docker image prune -f` 清理旧镜像
+- 部署流程：先 `docker compose down` → 删除旧镜像 → `pull` → `up -d`
+- 最后执行 `docker image prune -af --filter "until=24h"` 清理旧镜像
 
 ### 3. 配置 GitHub Secrets
 
@@ -170,6 +171,7 @@ ssh <user>@<host> "docker compose -f <deploy-dir>/docker-compose.yml ps"
 | SCP `Cannot open: File exists` | tar 解压冲突 | 加 `overwrite: true` |
 | SCP `tar: empty archive` | sparse-checkout 的文件不在 repo 中 | 移除 SCP 步骤，compose 已在服务器上 |
 | `docker compose pull` 失败 | 镜像名/命名空间错误 | `docker manifest inspect <image>` 验证 |
+| 部署后还是旧版本 | 镜像未强制重新拉取 | 使用 `pull_policy: always` + 先 `down` 容器再删除镜像 |
 | 端口冲突 | 服务器已有服务占用 | `sudo ss -tlnp` 查看并改用其他端口 |
 | Vite 环境变量不生效 | `import.meta.env.*` 是构建时注入 | 在 Dockerfile ARG + workflow build-args 传入 |
 | SSH `Permission denied (publickey)` | SSH key 不匹配 | 确认 `DEPLOY_SSH_KEY` 是正确的私钥 |
